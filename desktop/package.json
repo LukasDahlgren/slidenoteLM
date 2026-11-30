@@ -1,0 +1,46 @@
+{
+  "name": "slidenotelm",
+  "productName": "slidenoteLM",
+  "version": "0.1.0",
+  "description": "Turn lecture slides and recordings into NotebookLM sources",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build:frontend": "npm --prefix ../frontend run build",
+    "build:backend": "node build-backend.cjs",
+    "build": "npm run build:frontend && npm run build:backend",
+    "dev": "npm run build:frontend && npm start",
+    "start": "node launch.cjs",
+    "dist:win": "npm run build:frontend && npm run build:backend -- win32 && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "npm run build:frontend && npm run build:backend -- darwin && electron-builder --mac dmg --publish never",
+    "update:win": "node scripts/update.mjs win32",
+    "update:mac": "node scripts/update.mjs darwin",
+    "ship": "node scripts/ship.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.slidenotelm.desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": ["main.cjs", "preload.cjs"],
+    "extraResources": [
+      { "from": "../frontend/dist", "to": "frontend" },
+      { "from": "build/slidenotelm-backend", "to": "backend" }
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "mac": {
+      "category": "public.app-category.education",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
+    }
+  }
+}

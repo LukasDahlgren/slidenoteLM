@@ -23,36 +23,17 @@ export function QueuePanel({
   onMoveQueued,
   onCancel,
 }: QueuePanelProps) {
-  const primaryCount = queue.active.filter((job) => job.pipeline_role !== 'preparing').length
-  const preparingCount = queue.active.filter((job) => job.pipeline_role === 'preparing').length
+  const runningCount = queue.active.length
+  const queuedCount = queue.counts.queued
 
   return (
     <section className="panel queue-panel" aria-label="Processing queue">
       <div className="queue-panel__header">
         <div>
-          <h2 className="panel__title">Processing Queue</h2>
+          <h2 className="panel__title">Queue</h2>
           <p className="queue-panel__summary">
-            <span>Running {primaryCount}</span>
-            <span className="divider-dot" aria-hidden="true">
-              ·
-            </span>
-            <span>Preparing {preparingCount}</span>
-            <span className="divider-dot" aria-hidden="true">
-              ·
-            </span>
-            <span>Queued {queue.counts.queued}</span>
-            <span className="divider-dot" aria-hidden="true">
-              ·
-            </span>
-            <span>Done {queue.counts.completed}</span>
-            {queue.counts.failed > 0 ? (
-              <>
-                <span className="divider-dot" aria-hidden="true">
-                  ·
-                </span>
-                <span className="queue-panel__failed-count">Failed {queue.counts.failed}</span>
-              </>
-            ) : null}
+            {runningCount} running · {queuedCount} queued
+            {queue.paused ? ' · paused' : ''}
           </p>
         </div>
 
@@ -81,25 +62,8 @@ export function QueuePanel({
 
       {queue.paused && queue.pause_reason ? (
         <div className="alert alert--warning queue-panel__banner" role="alert">
-          <div className="alert__row">
-            <div>
-              <strong>Queue paused</strong>
-              <p>{queue.pause_reason}</p>
-            </div>
-            <button
-              type="button"
-              className="btn btn--primary btn--sm"
-              disabled={isControlBusy}
-              onClick={onResume}
-            >
-              Resume queue
-            </button>
-          </div>
-        </div>
-      ) : queue.paused ? (
-        <div className="alert alert--warning queue-panel__banner" role="status">
-          Queue is paused. Active primary work will finish, and no new queued lectures will start
-          until you resume.
+          <strong>Queue paused</strong>
+          <p>{queue.pause_reason}</p>
         </div>
       ) : null}
 
@@ -109,9 +73,7 @@ export function QueuePanel({
         </div>
       ) : null}
 
-      {queue.active.length === 0 && queue.queued.length === 0 ? (
-        <p className="queue-panel__empty">No lectures currently running or queued.</p>
-      ) : (
+      {queue.active.length === 0 && queue.queued.length === 0 ? null : (
         <ul className="queue-list">
           {queue.active.map((job) => {
             const isSelected = job.token === selectedToken

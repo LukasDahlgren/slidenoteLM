@@ -413,19 +413,10 @@ describe('slidenoteLM App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Generate Notes' }))
 
-    // Console details start collapsed by default and can be expanded
-    const toggleConsoleButton = await screen.findByRole('button', { name: /Show console/i })
-    expect(toggleConsoleButton).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByLabelText('Live log output')).not.toBeInTheDocument()
-
-    fireEvent.click(toggleConsoleButton)
-    expect(screen.getByRole('button', { name: /Hide console/i })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
-
     await waitFor(() => {
-      expect(screen.getAllByText(/Transcribing chunk 1\/2/i).length).toBeGreaterThan(0)
+      expect(screen.getByRole('region', { name: 'Job progress' })).toHaveTextContent(
+        /Transcribing chunk 1\/2/i,
+      )
     })
 
     // Queue uploads stay cleanly on `/` without spamming browser history
@@ -543,6 +534,7 @@ describe('slidenoteLM App', () => {
 
     render(<App />)
 
+    fireEvent.click(await screen.findByRole('button', { name: 'History' }))
     const historyButton = await screen.findByRole('button', {
       name: /algorithms-ch3\.pdf.*algorithms-ch3\.m4a/i,
     })
@@ -640,9 +632,9 @@ describe('slidenoteLM App', () => {
       downloadReady: true,
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'New upload' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(window.location.pathname).toBe('/')
-    expect(screen.queryByRole('region', { name: 'Live progress console' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Job progress' })).not.toBeInTheDocument()
   })
 
   it('shows password gate when auth is required, handles invalid password, unlocks on valid login, and signs out', async () => {
@@ -690,13 +682,15 @@ describe('slidenoteLM App', () => {
     fireEvent.click(unlockButton)
 
     expect(await screen.findByLabelText('Video / Audio file input')).toBeInTheDocument()
-    const signOutButton = screen.getByRole('button', { name: 'Sign out' })
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    const signOutButton = screen.getByRole('menuitem', { name: 'Sign out' })
     expect(signOutButton).toBeInTheDocument()
 
     // Sign out returns to locked gate
     fireEvent.click(signOutButton)
     expect(await screen.findByLabelText('Password')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument()
   })
 
   it('returns cleanly to the password gate when a protected API request returns 401', async () => {
@@ -837,7 +831,7 @@ describe('slidenoteLM App', () => {
     fireEvent.change(slidesInput, {
       target: { files: [new File(['%PDF'], 'lec1.pdf', { type: 'application/pdf' })] },
     })
-    fireEvent.click(screen.getByRole('button', { name: /\+ Stage & Add Another/i }))
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add another/i }))
 
     // Stage lecture 2
     fireEvent.change(recInput, {
@@ -846,21 +840,21 @@ describe('slidenoteLM App', () => {
     fireEvent.change(slidesInput, {
       target: { files: [new File(['%PDF'], 'lec2.pdf', { type: 'application/pdf' })] },
     })
-    fireEvent.click(screen.getByRole('button', { name: /\+ Stage & Add Another/i }))
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add another/i }))
 
-    expect(screen.getByText(/Staged to Upload \(2 pairs/i)).toBeInTheDocument()
+    expect(screen.getByText(/Staged \(2 pairs/i)).toBeInTheDocument()
 
     // Move lec2 above lec1 before starting
     fireEvent.click(screen.getByRole('button', { name: 'Move staged pair lec2.pdf up' }))
 
     // Start queue upload
-    fireEvent.click(screen.getByRole('button', { name: 'Upload & Start Queue (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Upload all (2)' }))
 
     // Only 1 XHR upload is in flight (lec2 first due to reorder)
     await waitFor(() => {
       expect(uploadedOrder).toEqual(['lec2.pdf'])
     })
-    expect(screen.getByText(/Keep this tab open until uploads finish/i)).toBeInTheDocument()
+    expect(screen.getByText(/Keep this tab open/i)).toBeInTheDocument()
 
     // Complete first upload -> second begins automatically
     await act(async () => {
@@ -881,7 +875,7 @@ describe('slidenoteLM App', () => {
     })
 
     expect(
-      await screen.findByText(/All lectures uploaded — safe to close this tab/i),
+      await screen.findByText(/All uploaded — safe to close this tab/i),
     ).toBeInTheDocument()
   })
 
@@ -910,7 +904,7 @@ describe('slidenoteLM App', () => {
     })
 
     // Auto-paired 01_Intro goes straight to staging tray
-    expect(screen.getByText(/Staged to Upload \(1 pair/i)).toBeInTheDocument()
+    expect(screen.getByText(/Staged \(1 pair/i)).toBeInTheDocument()
     expect(screen.getByText('01_Intro_Recording.mp4')).toBeInTheDocument()
 
     // Rejected file alert shown
@@ -927,7 +921,7 @@ describe('slidenoteLM App', () => {
     fireEvent.click(within(unpairedDrawer).getByRole('button', { name: /^bonus_deck\.pdf/i }))
     fireEvent.click(within(unpairedDrawer).getByRole('button', { name: 'Pair selected' }))
 
-    expect(screen.getByText(/Staged to Upload \(2 pairs/i)).toBeInTheDocument()
+    expect(screen.getByText(/Staged \(2 pairs/i)).toBeInTheDocument()
     expect(screen.queryByLabelText('Unpaired files')).not.toBeInTheDocument()
   })
 
@@ -1084,7 +1078,7 @@ describe('slidenoteLM App', () => {
       },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upload & Start Queue (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Upload all (2)' }))
 
     await waitFor(() => {
       expect(seen).toEqual(['bad.pdf', 'good.pdf'])
@@ -1239,18 +1233,18 @@ describe('slidenoteLM App', () => {
     expect(within(queueSection).getByText('#1')).toBeInTheDocument()
     expect(within(queueSection).getByText('#2')).toBeInTheDocument()
 
-    // LiveConsole auto-follows primary job (lec-01.pdf)
-    const consoleSection = screen.getByRole('region', { name: 'Live progress console' })
-    expect(within(consoleSection).getByText('Following active')).toBeInTheDocument()
-    expect(within(consoleSection).getByText('lec-01.pdf')).toBeInTheDocument()
+    // JobCard auto-follows primary job (lec-01.pdf)
+    const jobCard = screen.getByRole('region', { name: 'Job progress' })
+    expect(within(jobCard).getByText('lec-01.pdf')).toBeInTheDocument()
+    expect(within(jobCard).queryByRole('button', { name: 'Follow active job' })).not.toBeInTheDocument()
 
-    // Click PREPARING NEXT row -> LiveConsole inspects lec-02 and shows Follow active job button
+    // Click PREPARING NEXT row -> JobCard inspects lec-02 and shows Follow active job button
     fireEvent.click(within(queueSection).getByRole('button', { name: /PREPARING NEXT.*lec-02/i }))
-    expect(within(consoleSection).getByText('lec-02.pdf')).toBeInTheDocument()
-    const followBtn = within(consoleSection).getByRole('button', { name: 'Follow active job' })
+    expect(within(jobCard).getByText('lec-02.pdf')).toBeInTheDocument()
+    const followBtn = within(jobCard).getByRole('button', { name: 'Follow active job' })
     fireEvent.click(followBtn)
-    expect(within(consoleSection).getByText('Following active')).toBeInTheDocument()
-    expect(within(consoleSection).getByText('lec-01.pdf')).toBeInTheDocument()
+    expect(within(jobCard).getByText('lec-01.pdf')).toBeInTheDocument()
+    expect(within(jobCard).queryByRole('button', { name: 'Follow active job' })).not.toBeInTheDocument()
 
     // Reorder #2 (lec-04) up above #1 (lec-03)
     fireEvent.click(within(queueSection).getByRole('button', { name: 'Move lec-04.pdf up' }))
@@ -1262,8 +1256,7 @@ describe('slidenoteLM App', () => {
     fireEvent.click(within(queueSection).getByRole('button', { name: 'Pause queue' }))
     expect(await within(queueSection).findByText('GEMINI_API_KEY invalid')).toBeInTheDocument()
 
-    const resumeButtons = within(queueSection).getAllByRole('button', { name: 'Resume queue' })
-    fireEvent.click(resumeButtons[0])
+    fireEvent.click(within(queueSection).getByRole('button', { name: 'Resume queue' }))
     await waitFor(() => {
       expect(within(queueSection).queryByText('GEMINI_API_KEY invalid')).not.toBeInTheDocument()
     })
@@ -1274,7 +1267,8 @@ describe('slidenoteLM App', () => {
       expect(cancelledToken).toBe('tok_j3')
     })
 
-    // Retry failed job from HistoryList
+    // Retry failed job from History dropdown
+    fireEvent.click(screen.getByRole('button', { name: 'History' }))
     const historySection = screen.getByRole('region', { name: 'Job history' })
     fireEvent.click(within(historySection).getByRole('button', { name: 'Retry lec-00.pdf' }))
     await waitFor(() => {
@@ -1366,18 +1360,14 @@ describe('slidenoteLM App', () => {
 
     render(<App />)
 
-    const toggleBtn = await screen.findByRole('button', { name: 'Switch to dark mode' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
 
-    fireEvent.click(toggleBtn)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Dark mode' }))
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(window.localStorage.getItem('slidenotelm:theme')).toBe('dark')
-    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Light mode' }))
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
     expect(window.localStorage.getItem('slidenotelm:theme')).toBe('light')
   })

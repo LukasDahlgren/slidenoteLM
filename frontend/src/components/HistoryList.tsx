@@ -22,20 +22,18 @@ export function HistoryList({
   onClearAll,
 }: HistoryListProps) {
   return (
-    <section className="panel history-panel" aria-label="Job history">
-      <div className="history-panel__header">
-        <h2 className="panel__title">History</h2>
+    <section className="history" aria-label="Job history">
+      <div className="history__header">
+        <h2 className="history__title">History</h2>
         {entries.length > 0 ? (
           <button type="button" className="btn btn--ghost btn--sm" onClick={onClearAll}>
-            Clear history
+            Clear
           </button>
         ) : null}
       </div>
 
       {entries.length === 0 ? (
-        <p className="history-panel__empty">
-          No jobs yet. Upload a recording and slides above to generate Markdown notes.
-        </p>
+        <p className="history__empty">No jobs yet.</p>
       ) : (
         <ul className="history-list">
           {entries.map((entry) => {
@@ -60,19 +58,17 @@ export function HistoryList({
                   onClick={() => onSelect(entry.token)}
                   aria-current={isActive ? 'true' : undefined}
                 >
-                  <div className="history-item__main">
-                    <span className="history-item__title">{title}</span>
-                    <span className="history-item__subtitle">{entry.recordingFilename}</span>
-                    {entry.errorSummary && entry.status === 'failed' ? (
-                      <span className="history-item__error">{entry.errorSummary}</span>
-                    ) : null}
-                  </div>
-                  <div className="history-item__meta">
-                    <span className={`status-badge status-badge--${entry.status}`}>
-                      {entry.status}
-                    </span>
-                    <span className="history-item__time">{formatTimestamp(entry.createdAt)}</span>
-                  </div>
+                  <span className="history-item__title">{title}</span>
+                  <span className="history-item__subtitle">{entry.recordingFilename}</span>
+                  <span className="history-item__meta">
+                    <span className={`status-dot status-dot--${entry.status}`} aria-hidden="true" />
+                    <span>{entry.status}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatTimestamp(entry.createdAt)}</span>
+                  </span>
+                  {entry.errorSummary && entry.status === 'failed' ? (
+                    <span className="history-item__error">{entry.errorSummary}</span>
+                  ) : null}
                 </button>
 
                 <div className="history-item__actions">
@@ -99,7 +95,7 @@ export function HistoryList({
                   ) : null}
                   <button
                     type="button"
-                    className="btn btn--ghost btn--sm history-item__remove"
+                    className="btn btn--ghost btn--sm icon-btn"
                     aria-label={`Remove ${entry.slidesFilename} from history`}
                     onClick={() => onRemove(entry.token)}
                   >

@@ -1,5 +1,3 @@
-import type { PipelineStage } from './types'
-
 export const RECORDING_EXTENSIONS = [
   '.mp4',
   '.mov',
@@ -24,17 +22,6 @@ export const SLIDES_ACCEPT = SLIDES_EXTENSIONS.join(',')
 export const POLL_INTERVAL_MS = 1500
 export const QUEUE_POLL_INTERVAL_MS = 2000
 export const QUEUE_POLL_HIDDEN_INTERVAL_MS = 8000
-export const MAX_LOGS_PER_JOB = 200
-export const MAX_LOG_TOKENS = 10
-
-export const DEFAULT_STAGES: ReadonlyArray<{ stage: PipelineStage; label: string }> = [
-  { stage: 'upload', label: 'Upload' },
-  { stage: 'audio_prep', label: 'Audio Prep' },
-  { stage: 'transcription', label: 'Transcription (Groq)' },
-  { stage: 'ocr', label: 'Slide OCR (Gemini)' },
-  { stage: 'alignment', label: 'Alignment' },
-  { stage: 'notes', label: 'Markdown Notes' },
-]
 
 export function hasAllowedExtension(filename: string, allowed: readonly string[]): boolean {
   const lower = filename.trim().toLowerCase()
@@ -72,16 +59,5 @@ export function formatTimestamp(isoString: string | null | undefined): string {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  })
-}
-
-export function formatLogTime(isoString: string | null | undefined): string {
-  const date = isoString ? new Date(isoString) : new Date()
-  if (Number.isNaN(date.getTime())) return '--:--:--'
-  return date.toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
   })
 }

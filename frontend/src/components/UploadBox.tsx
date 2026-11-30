@@ -248,7 +248,7 @@ export function UploadBox({
               ))}
             </ul>
             <span className="upload-box__add-more">
-              Total {formatFileSize(totalBytes)} · Drop or click to add another PDF
+              Total {formatFileSize(totalBytes)}
             </span>
           </div>
         ) : hasSelection ? (
@@ -257,20 +257,11 @@ export function UploadBox({
               {selectedFiles[0].name}
             </span>
             <span className="upload-box__meta">{formatFileSize(selectedFiles[0].size)}</span>
-            {isMultiFileList ? (
-              <span className="upload-box__add-more">
-                Drop or click to add another PDF to concatenate
-              </span>
-            ) : null}
           </div>
         ) : (
           <div className="upload-box__placeholder">
             <span className="upload-box__prompt">
-              {isMultiFileList
-                ? 'Drop one or more PDFs here or click to browse'
-                : multiple
-                  ? 'Drop file(s) here or click to browse'
-                  : 'Drop file here or click to browse'}
+              Drop or click to browse
             </span>
             <span className="upload-box__hint">{subtitle}</span>
           </div>

@@ -198,6 +198,7 @@ def probe_audio_duration(
                 check=True,
                 capture_output=True,
                 text=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except FileNotFoundError as exc:
             raise StageError(
@@ -228,6 +229,7 @@ def _run_ffmpeg(command: list[str], output: Path, stage: PipelineStage) -> None:
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     ) as proc:
         size = 0
         while True:

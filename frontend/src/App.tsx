@@ -13,17 +13,17 @@ import {
   resumeQueue,
   retryJob,
 } from './api'
+import { DesertBackground } from './components/DesertBackground'
+import { Dropdown } from './components/Dropdown'
 import { HistoryList } from './components/HistoryList'
-import { LiveConsole } from './components/LiveConsole'
+import { HistoryIcon, MoonIcon, SettingsIcon, SignOutIcon, SunIcon } from './components/icons'
+import { JobCard } from './components/JobCard'
 import { QueueComposer } from './components/QueueComposer'
 import { QueuePanel } from './components/QueuePanel'
 import {
-  MAX_LOGS_PER_JOB,
-  MAX_LOG_TOKENS,
   POLL_INTERVAL_MS,
   QUEUE_POLL_HIDDEN_INTERVAL_MS,
   QUEUE_POLL_INTERVAL_MS,
-  formatLogTime,
   formatSlidesDisplayName,
 } from './constants'
 import {
@@ -39,7 +39,6 @@ import {
 import { useUploadPump } from './hooks/useUploadPump'
 import { autoPairFiles, pairInNaturalOrder } from './pairing'
 import type {
-  ConsoleLogEntry,
   HistoryEntry,
   JobCreateResponse,
   JobStatusResponse,
@@ -51,6 +50,15 @@ import type {
 let unpairedCounter = 0
 const THEME_STORAGE_KEY = 'slidenotelm:theme'
 type ThemeMode = 'light' | 'dark'
+
+declare global {
+  interface Window {
+    slidenoteDesktop?: {
+      openConfigurationFolder: () => void
+      setTheme: (theme: ThemeMode) => void
+    }
+  }
+}
 
 function getInitialTheme(): ThemeMode {
   try {
@@ -76,75 +84,6 @@ function makeUnpairedFile(file: File): UnpairedFile {
     id: `unpaired_${Date.now()}_${unpairedCounter}`,
     file,
   }
-}
-
-function mergeStageLogs(
-  existing: ConsoleLogEntry[],
-  job: JobStatusResponse,
-): ConsoleLogEntry[] {
-  const seen = new Set(existing.map((entry) => entry.key))
-  const additions: ConsoleLogEntry[] = []
-
-  for (const stage of job.stages) {
-    if (stage.status === 'pending' && !stage.message) continue
-    const message =
-      stage.message?.trim() ||
-      (stage.status === 'running'
-        ? 'In progress...'
-        : stage.status === 'completed'
-          ? 'Completed.'
-          : stage.status === 'cancelled'
-            ? 'Cancelled.'
-            : 'Failed.')
-    const key = `${stage.stage}:${stage.status}:${message}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    additions.push({
-      key,
-      timestamp: formatLogTime(stage.completed_at ?? stage.started_at ?? job.updated_at),
-      stage: stage.stage,
-      label: stage.label,
-      status: stage.status,
-      message,
-    })
-  }
-
-  if (additions.length === 0) return existing
-  const combined = [...existing, ...additions]
-  return combined.length > MAX_LOGS_PER_JOB
-    ? combined.slice(combined.length - MAX_LOGS_PER_JOB)
-    : combined
-}
-
-function updateLogsWithCap(
-  prev: Record<string, ConsoleLogEntry[]>,
-  token: string,
-  nextEntries: ConsoleLogEntry[],
-): Record<string, ConsoleLogEntry[]> {
-  const cappedEntries =
-    nextEntries.length > MAX_LOGS_PER_JOB
-      ? nextEntries.slice(nextEntries.length - MAX_LOGS_PER_JOB)
-      : nextEntries
-
-  if (prev[token] === cappedEntries) return prev
-
-  const next: Record<string, ConsoleLogEntry[]> = {}
-  for (const [key, value] of Object.entries(prev)) {
-    if (key !== token) {
-      next[key] = value
-    }
-  }
-  next[token] = cappedEntries
-
-  const keys = Object.keys(next)
-  if (keys.length > MAX_LOG_TOKENS) {
-    const excess = keys.length - MAX_LOG_TOKENS
-    for (let i = 0; i < excess; i += 1) {
-      delete next[keys[i]]
-    }
-  }
-
-  return next
 }
 
 export function App() {
@@ -181,7 +120,6 @@ export function App() {
     Boolean(extractTokenFromPath(window.location.pathname)),
   )
   const [pollError, setPollError] = useState<string | null>(null)
-  const [logsByToken, setLogsByToken] = useState<Record<string, ConsoleLogEntry[]>>({})
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory())
 
   const lastPrimaryTokenRef = useRef<string | null>(null)
@@ -210,17 +148,6 @@ export function App() {
       lastPrimaryTokenRef.current = primaryJob.token
     }
 
-    if (snapshot.active.length > 0) {
-      setLogsByToken((prev) => {
-        let updated = prev
-        for (const activeJob of snapshot.active) {
-          const merged = mergeStageLogs(updated[activeJob.token] ?? [], activeJob)
-          updated = updateLogsWithCap(updated, activeJob.token, merged)
-        }
-        return updated
-      })
-    }
-
     setHistory((prev) => {
       const merged = mergeHistoryWithServerRecent(
         prev,
@@ -235,21 +162,7 @@ export function App() {
 
   const handleJobEnqueued = useCallback(
     (created: JobCreateResponse, pair: StagedLecturePair) => {
-      const nowIso = new Date().toISOString()
       const slidesDisplayName = formatSlidesDisplayName(pair.slides)
-      const uploadEntries: ConsoleLogEntry[] = [
-        {
-          key: `upload-complete:${created.token}`,
-          timestamp: formatLogTime(nowIso),
-          stage: 'upload',
-          label: 'Upload',
-          status: 'completed',
-          message: `Uploaded ${pair.recording.name} and ${slidesDisplayName}. Queued for processing.`,
-        },
-      ]
-
-      setLogsByToken((prev) => updateLogsWithCap(prev, created.token, uploadEntries))
-
       setHistory((prev) => {
         const updated = upsertHistoryEntry(
           prev,
@@ -289,6 +202,7 @@ export function App() {
   // Sync theme to document attribute and persist preference
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
+    window.slidenoteDesktop?.setTheme(theme)
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme)
     } catch {
@@ -375,7 +289,7 @@ export function App() {
         applyQueueSnapshot(snapshot)
 
         // If the primary job just completed/failed and left `active`, keep it selected so
-        // the user sees the final Download .md / error state in LiveConsole.
+        // the user sees the final Download .md / error state in the job card.
         if (hadPrimary && snapshot.active.length === 0) {
           setSelectedToken((prev) => prev ?? hadPrimary)
         }
@@ -469,10 +383,6 @@ export function App() {
         setInspectedJob(status)
         setPollError(null)
         setIsLoadingJob(false)
-
-        setLogsByToken((prev) =>
-          updateLogsWithCap(prev, effectiveToken, mergeStageLogs(prev[effectiveToken] ?? [], status)),
-        )
 
         setHistory((prev) => {
           const updated = upsertHistoryEntry(prev, createEntryFromStatus(status))
@@ -895,15 +805,12 @@ export function App() {
     saveHistory([])
   }
 
-  const handleNewUpload = () => {
+  const handleCloseJob = () => {
     setSelectedToken(null)
     setAutoFollowActive(false)
     setInspectedJob(null)
     setPollError(null)
     setIsLoadingJob(false)
-    setUploadError(null)
-    setRecordingFile(null)
-    setSlidesFiles([])
     if (window.location.pathname !== '/') {
       window.history.pushState({}, '', '/')
     }
@@ -914,184 +821,189 @@ export function App() {
     queue && (queue.active.length > 0 || queue.queued.length > 0 || queue.paused),
   )
 
-  const uploadingPair = stagedPairs.find((pair) => pair.status === 'uploading') ?? null
-  const showUploadingInConsole = Boolean(uploadingPair && !effectiveToken)
-  const uploadConsoleLogs: ConsoleLogEntry[] = uploadingPair
-    ? [
-        {
-          key: `uploading:${uploadingPair.id}`,
-          timestamp: formatLogTime(new Date().toISOString()),
-          stage: 'upload',
-          label: 'Upload',
-          status: 'running',
-          message: `Uploading ${uploadingPair.recording.name} and ${formatSlidesDisplayName(uploadingPair.slides)} (${uploadingPair.uploadPct}%). Keep this tab open until the upload finishes.`,
-        },
-      ]
-    : []
-
-  const activeLogs = effectiveToken ? (logsByToken[effectiveToken] ?? []) : []
   const isFollowingThisJob = Boolean(
     primaryActiveJob && effectiveToken === primaryActiveJob.token && autoFollowActive,
   )
+  const canSignOut = authChecked && authRequired && authenticated
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div className="app-header__row">
-          <div>
-            <h1 className="app-header__title">slidenoteLM</h1>
-            <p className="app-header__subtitle">
-              Queue one or more lecture recordings and slides PDFs to generate aligned Markdown
-              study notes.
-            </p>
-          </div>
-          <div className="app-header__actions">
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              aria-pressed={theme === 'dark'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              onClick={handleToggleTheme}
+    <>
+      <DesertBackground theme={theme} />
+      <div className="window-drag-region" aria-hidden="true" />
+      <div className="app-shell">
+        <header className="app-header">
+          <h1 className="app-header__title">slidenoteLM</h1>
+        </header>
+
+        <main className="app-main">
+          {!authChecked ? null : isLocked ? (
+            <section className="panel auth-panel" aria-label="Password gate">
+              <h2 className="panel__title">Password required</h2>
+              <form className="auth-form" onSubmit={(e) => void handleLoginSubmit(e)}>
+                <label className="sr-only" htmlFor="app-password-input">
+                  Password
+                </label>
+                <input
+                  id="app-password-input"
+                  type="password"
+                  className="auth-input"
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  autoFocus
+                  value={passwordInput}
+                  disabled={isLoggingIn}
+                  onChange={(e) => {
+                    setAuthError(null)
+                    setPasswordInput(e.target.value)
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="btn btn--primary"
+                  disabled={isLoggingIn || passwordInput.length === 0}
+                >
+                  {isLoggingIn ? 'Unlocking…' : 'Unlock'}
+                </button>
+              </form>
+              {authError ? (
+                <div className="alert alert--error" role="alert">
+                  {authError}
+                </div>
+              ) : null}
+            </section>
+          ) : (
+            <>
+              <QueueComposer
+                recordingFile={recordingFile}
+                slidesFiles={slidesFiles}
+                stagedPairs={stagedPairs}
+                unpairedRecordings={unpairedRecordings}
+                unpairedSlides={unpairedSlides}
+                rejectedFiles={rejectedFiles}
+                queueHasWork={queueHasWork}
+                hasActiveUploads={hasActiveUploads}
+                remainingUploadCount={remainingUploadCount}
+                uploadError={uploadError}
+                allUploadedNotice={allUploadedNotice}
+                onRecordingChange={handleRecordingChange}
+                onSlidesChange={handleSlidesChange}
+                onBulkFilesDrop={handleBulkFilesDrop}
+                onStageCurrentPair={handleStageCurrentPair}
+                onSubmitImmediate={handleSubmitImmediate}
+                onStartStagedUploads={handleStartStagedUploads}
+                onMoveStagedPair={moveStagedPair}
+                onRemoveStagedPair={removeStagedPair}
+                onRetryStagedPair={retryStagedPair}
+                onClearStaged={clearStagedPairs}
+                onManualPair={handleManualPair}
+                onRemoveUnpairedRecording={handleRemoveUnpairedRecording}
+                onRemoveUnpairedSlide={handleRemoveUnpairedSlide}
+                onPairRemainingInOrder={handlePairRemainingInOrder}
+                onDismissRejected={() => setRejectedFiles([])}
+              />
+
+              {effectiveToken ? (
+                <JobCard
+                  token={effectiveToken}
+                  job={effectiveJob}
+                  isLoading={!effectiveJob && isLoadingJob}
+                  pollError={pollError}
+                  canFollowActive={Boolean(primaryActiveJob) && !isFollowingThisJob}
+                  totalQueued={queue?.counts.queued ?? 0}
+                  isActionBusy={queueControlBusy}
+                  onFollowActive={handleFollowActive}
+                  onCancel={(token) => void handleCancelJob(token)}
+                  onRetry={(token) => void handleRetryJob(token)}
+                  onClose={handleCloseJob}
+                />
+              ) : null}
+
+              {showQueuePanel && queue ? (
+                <QueuePanel
+                  queue={queue}
+                  selectedToken={effectiveToken}
+                  isControlBusy={queueControlBusy}
+                  controlError={queueControlError}
+                  onSelect={handleSelectJob}
+                  onPause={() => void handlePauseQueue()}
+                  onResume={() => void handleResumeQueue()}
+                  onMoveQueued={(token, dir) => void handleMoveQueued(token, dir)}
+                  onCancel={(token) => void handleCancelJob(token)}
+                />
+              ) : null}
+            </>
+          )}
+        </main>
+        <footer className="app-footer">
+          {canAccessApi ? (
+            <Dropdown
+              label="History"
+              icon={<HistoryIcon />}
+              text="History"
+              panelClassName="dropdown__panel--wide"
             >
-              {theme === 'dark' ? '☀ Light' : '☾ Dark'}
-            </button>
-            {authChecked && authRequired && authenticated ? (
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm app-header__signout"
-                disabled={isLoggingOut}
-                onClick={() => void handleLogout()}
-              >
-                {isLoggingOut ? 'Signing out...' : 'Sign out'}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </header>
-
-      <main className="app-main">
-        {!authChecked ? (
-          <section className="panel auth-panel" aria-label="Checking session">
-            <p className="auth-panel__hint" role="status">
-              Checking session...
-            </p>
-          </section>
-        ) : isLocked ? (
-          <section className="panel auth-panel" aria-label="Password gate">
-            <h2 className="panel__title">Password required</h2>
-            <p className="auth-panel__hint">
-              Enter the app password to upload lectures and access generated notes.
-            </p>
-            <form className="auth-form" onSubmit={(e) => void handleLoginSubmit(e)}>
-              <label className="sr-only" htmlFor="app-password-input">
-                Password
-              </label>
-              <input
-                id="app-password-input"
-                type="password"
-                className="auth-input"
-                placeholder="Enter password"
-                autoComplete="current-password"
-                autoFocus
-                value={passwordInput}
-                disabled={isLoggingIn}
-                onChange={(e) => {
-                  setAuthError(null)
-                  setPasswordInput(e.target.value)
-                }}
-              />
-              <button
-                type="submit"
-                className="btn btn--primary"
-                disabled={isLoggingIn || passwordInput.length === 0}
-              >
-                {isLoggingIn ? 'Unlocking...' : 'Unlock'}
-              </button>
-            </form>
-            {authError ? (
-              <div className="alert alert--error" role="alert">
-                {authError}
+              {(close) => (
+                <HistoryList
+                  entries={history}
+                  activeToken={effectiveToken}
+                  isActionBusy={queueControlBusy}
+                  onSelect={(token) => {
+                    handleSelectJob(token)
+                    close()
+                  }}
+                  onRetry={(token) => void handleRetryJob(token)}
+                  onRemove={handleRemoveHistory}
+                  onClearAll={handleClearHistory}
+                />
+              )}
+            </Dropdown>
+          ) : null}
+          <Dropdown label="Settings" icon={<SettingsIcon />}>
+            {(close) => (
+              <div className="menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu__item"
+                  onClick={handleToggleTheme}
+                >
+                  {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+                  {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                </button>
+                {window.slidenoteDesktop ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu__item"
+                    onClick={() => {
+                      close()
+                      window.slidenoteDesktop?.openConfigurationFolder()
+                    }}
+                  >
+                    Open configuration folder
+                  </button>
+                ) : null}
+                {canSignOut ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu__item menu__item--danger"
+                    disabled={isLoggingOut}
+                    onClick={() => {
+                      close()
+                      void handleLogout()
+                    }}
+                  >
+                    <SignOutIcon />
+                    {isLoggingOut ? 'Signing out…' : 'Sign out'}
+                  </button>
+                ) : null}
               </div>
-            ) : null}
-          </section>
-        ) : (
-          <>
-            <QueueComposer
-              recordingFile={recordingFile}
-              slidesFiles={slidesFiles}
-              stagedPairs={stagedPairs}
-              unpairedRecordings={unpairedRecordings}
-              unpairedSlides={unpairedSlides}
-              rejectedFiles={rejectedFiles}
-              queueHasWork={queueHasWork}
-              hasActiveUploads={hasActiveUploads}
-              remainingUploadCount={remainingUploadCount}
-              uploadError={uploadError}
-              allUploadedNotice={allUploadedNotice}
-              onRecordingChange={handleRecordingChange}
-              onSlidesChange={handleSlidesChange}
-              onBulkFilesDrop={handleBulkFilesDrop}
-              onStageCurrentPair={handleStageCurrentPair}
-              onSubmitImmediate={handleSubmitImmediate}
-              onStartStagedUploads={handleStartStagedUploads}
-              onMoveStagedPair={moveStagedPair}
-              onRemoveStagedPair={removeStagedPair}
-              onRetryStagedPair={retryStagedPair}
-              onClearStaged={clearStagedPairs}
-              onManualPair={handleManualPair}
-              onRemoveUnpairedRecording={handleRemoveUnpairedRecording}
-              onRemoveUnpairedSlide={handleRemoveUnpairedSlide}
-              onPairRemainingInOrder={handlePairRemainingInOrder}
-              onDismissRejected={() => setRejectedFiles([])}
-            />
-
-            {showQueuePanel && queue ? (
-              <QueuePanel
-                queue={queue}
-                selectedToken={effectiveToken}
-                isControlBusy={queueControlBusy}
-                controlError={queueControlError}
-                onSelect={handleSelectJob}
-                onPause={() => void handlePauseQueue()}
-                onResume={() => void handleResumeQueue()}
-                onMoveQueued={(token, dir) => void handleMoveQueued(token, dir)}
-                onCancel={(token) => void handleCancelJob(token)}
-              />
-            ) : null}
-
-            {showUploadingInConsole || effectiveToken ? (
-              <LiveConsole
-                token={showUploadingInConsole ? null : effectiveToken}
-                isUploading={showUploadingInConsole}
-                job={showUploadingInConsole ? null : effectiveJob}
-                logs={showUploadingInConsole ? uploadConsoleLogs : activeLogs}
-                isLoading={!showUploadingInConsole && !effectiveJob && isLoadingJob}
-                pollError={showUploadingInConsole ? null : pollError}
-                autoFollowActive={autoFollowActive}
-                hasActiveJob={Boolean(primaryActiveJob)}
-                isFollowingThisJob={isFollowingThisJob}
-                totalQueued={queue?.counts.queued ?? 0}
-                isActionBusy={queueControlBusy}
-                onFollowActive={handleFollowActive}
-                onCancel={(token) => void handleCancelJob(token)}
-                onRetry={(token) => void handleRetryJob(token)}
-                onNewUpload={handleNewUpload}
-              />
-            ) : null}
-
-            <HistoryList
-              entries={history}
-              activeToken={effectiveToken}
-              isActionBusy={queueControlBusy}
-              onSelect={handleSelectJob}
-              onRetry={(token) => void handleRetryJob(token)}
-              onRemove={handleRemoveHistory}
-              onClearAll={handleClearHistory}
-            />
-          </>
-        )}
-      </main>
-    </div>
+            )}
+          </Dropdown>
+        </footer>
+      </div>
+    </>
   )
 }
 

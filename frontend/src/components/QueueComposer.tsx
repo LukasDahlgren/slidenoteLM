@@ -126,7 +126,7 @@ export function QueueComposer({
       <div className="upload-grid">
         <UploadBox
           title="Video / Audio"
-          subtitle="MP4, MOV, MKV, WEBM, MP3, WAV, M4A, and more"
+          subtitle="MP4, MOV, MP3, WAV, M4A…"
           accept={RECORDING_ACCEPT}
           allowedExtensions={RECORDING_EXTENSIONS}
           invalidTypeMessage="Please select a supported video or audio file (.mp4, .mov, .mkv, .webm, .avi, .m4v, .mp3, .wav, .m4a, .aac, .ogg, .flac, .opus)."
@@ -138,7 +138,7 @@ export function QueueComposer({
 
         <UploadBox
           title="Slides PDF"
-          subtitle="PDF document (.pdf) — drop multiple to concatenate"
+          subtitle="One or more PDFs"
           accept={SLIDES_ACCEPT}
           allowedExtensions={SLIDES_EXTENSIONS}
           invalidTypeMessage="Please select valid .pdf slides files."
@@ -147,10 +147,6 @@ export function QueueComposer({
           onFilesChange={onSlidesChange}
         />
       </div>
-
-      <p className="upload-panel__tip">
-        Tip: Drop multiple recordings and slides PDFs together to auto-pair by filename.
-      </p>
 
       {rejectedFiles.length > 0 ? (
         <div className="alert alert--warning upload-panel__alert" role="alert">
@@ -179,7 +175,7 @@ export function QueueComposer({
             className="btn btn--ghost"
             onClick={onStageCurrentPair}
           >
-            + Stage &amp; Add Another
+            + Add another
           </button>
         ) : null}
 
@@ -189,7 +185,7 @@ export function QueueComposer({
             className="btn btn--primary"
             onClick={onStartStagedUploads}
           >
-            {`Upload & Start Queue (${pendingStartCount})`}
+            {`Upload all (${pendingStartCount})`}
           </button>
         ) : (
           <button
@@ -208,9 +204,6 @@ export function QueueComposer({
           <div className="unpaired-drawer__header">
             <div>
               <h3 className="unpaired-drawer__title">Unpaired files</h3>
-              <p className="unpaired-drawer__subtitle">
-                Pick one recording and one slides PDF to pair them manually.
-              </p>
             </div>
             <div className="unpaired-drawer__actions">
               {unpairedRecordings.length > 0 && unpairedSlides.length > 0 ? (
@@ -335,7 +328,7 @@ export function QueueComposer({
         <div className="staging-tray" aria-label="Staged uploads">
           <div className="staging-tray__header">
             <span className="staging-tray__title">
-              Staged to Upload ({stagedPairs.length}{' '}
+              Staged ({stagedPairs.length}{' '}
               {stagedPairs.length === 1 ? 'pair' : 'pairs'}
               {totalStagedBytes > 0 ? ` · ${formatFileSize(totalStagedBytes)}` : ''})
             </span>
@@ -457,7 +450,7 @@ export function QueueComposer({
 
           {hasActiveUploads ? (
             <p className="staging-tray__notice" role="status">
-              Keep this tab open until uploads finish ({remainingUploadCount} remaining).
+              Keep this tab open · {remainingUploadCount} uploading
             </p>
           ) : null}
         </div>
@@ -465,7 +458,7 @@ export function QueueComposer({
 
       {allUploadedNotice && stagedPairs.length === 0 ? (
         <p className="upload-panel__done-notice" role="status">
-          All lectures uploaded — safe to close this tab.
+          All uploaded — safe to close this tab.
         </p>
       ) : null}
     </section>

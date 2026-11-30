@@ -1,0 +1,9 @@
+{
+  "name": "slidenotelm-workspace",
+  "private": true,
+  "scripts": {
+    "update:win": "npm --prefix desktop run update:win",
+    "update:mac": "npm --prefix desktop run update:mac",
+    "ship": "npm --prefix desktop run ship --"
+  }
+}

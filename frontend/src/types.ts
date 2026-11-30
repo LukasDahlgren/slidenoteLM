@@ -144,15 +144,6 @@ export interface AuthStatusResponse {
   authenticated: boolean
 }
 
-export interface ConsoleLogEntry {
-  key: string
-  timestamp: string
-  stage: PipelineStage
-  label: string
-  status: StageStatus
-  message: string
-}
-
 export type StagedPairStatus =
   | 'staged'
   | 'waiting'

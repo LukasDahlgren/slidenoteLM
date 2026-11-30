@@ -1,0 +1,91 @@
+name: Build desktop app
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: mac
+            arch: arm64
+            extension: dmg
+          - runner: macos-15-intel
+            platform: mac
+            arch: x64
+            extension: dmg
+          - runner: windows-latest
+            platform: win
+            arch: x64
+            extension: exe
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.arch }}
+      - name: Verify tag matches desktop version
+        if: github.event_name == 'push'
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'v' + require('./desktop/package.json').version) process.exit(1)"
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m venv .venv
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            VENV_PYTHON=.venv/Scripts/python.exe
+          else
+            VENV_PYTHON=.venv/bin/python
+          fi
+          "$VENV_PYTHON" -m pip install -r backend/requirements.txt -r desktop/requirements.txt
+          npm --prefix frontend ci
+          npm --prefix desktop ci
+      - name: Build installer
+        run: npm --prefix desktop run dist:${{ matrix.platform }}
+      - name: Verify disk image
+        if: matrix.platform == 'mac'
+        run: |
+          lipo -verify_arch "$(uname -m)" desktop/release/mac*/slidenoteLM.app/Contents/MacOS/slidenoteLM
+          lipo -verify_arch "$(uname -m)" desktop/release/mac*/slidenoteLM.app/Contents/Resources/backend/slidenotelm-backend
+          hdiutil verify desktop/release/*-mac-${{ matrix.arch }}.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slidenoteLM-${{ matrix.platform }}-${{ matrix.arch }}
+          path: desktop/release/*-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.extension }}
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish installers to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" installers/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" installers/* --verify-tag --generate-notes --title "slidenoteLM $GITHUB_REF_NAME"
+          fi

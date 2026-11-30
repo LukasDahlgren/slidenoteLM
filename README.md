@@ -4,6 +4,53 @@ Standalone, local-first web app that turns a lecture recording (one audio or vid
 
 See [PLAN.md](./PLAN.md) for the phased build plan and architectural guardrails.
 
+## Desktop app
+
+The Electron app starts the local processing service when you open it. On Windows, use **Settings → Open configuration folder** to find its `.env`. On macOS, use **File → Open Configuration Folder**. Supply the Groq and Gemini credentials listed below and restart the app. FFmpeg and FFprobe must be on PATH, or you can set `FFMPEG_PATH` and `FFPROBE_PATH` in the same file. The desktop queue and generated notes live in the `data` folder beside it. Quitting stops the desktop worker, so leave the window open or minimized while jobs are running.
+
+### Windows
+
+From a Windows development checkout with the Python virtual environment set up as described below:
+
+```powershell
+npm --prefix frontend ci
+npm --prefix desktop ci
+npm --prefix desktop run dev
+```
+
+To build the Windows x64 installer with the bundled Python runtime:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r desktop\requirements.txt
+npm --prefix desktop run dist:win
+```
+
+The unsigned installer and unpacked app are written to `desktop/release`. The source app uses a separate development profile and can fall back to the checkout's `.env`. The desktop app uses loopback port `43821` by default. If the port is taken, set `SLIDENOTELM_DESKTOP_PORT` in the launch environment.
+
+### macOS
+
+Build on a Mac using Python and Node for your Mac's architecture. The build produces an Apple Silicon (`arm64`) or Intel (`x64`) disk image in `desktop/release`, with Python bundled. Install FFmpeg separately with `brew install ffmpeg`.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements.txt -r desktop/requirements.txt
+npm --prefix frontend ci
+npm --prefix desktop ci
+npm --prefix desktop run dist:mac
+```
+
+The **Build desktop app** workflow builds Windows x64, Apple Silicon, and Intel Mac installers. A manual run in GitHub Actions provides the installers as workflow artifacts. The Mac builds use ad-hoc signing and are intended for testing. Use a Developer ID signature and Apple notarization for distribution through Gatekeeper.
+
+### Update or ship
+
+Run these commands from the repository root after the desktop build dependencies above are installed.
+
+- `npm run update:win` rebuilds, silently installs, and launches the Windows app.
+- `npm run update:mac` rebuilds, replaces, and launches the Mac app. It updates an existing copy in `~/Applications` or uses `/Applications`.
+- `npm run ship` builds the desktop app, bumps its patch version, commits the version, and pushes the release tag and `main` to `origin`. GitHub Actions publishes the three installers to GitHub Releases after the builds pass.
+
+Finish any desktop jobs and quit the app before updating. Before shipping, commit the changes you want to release and start from a clean `main`. Use `npm run ship -- minor` or `npm run ship -- major` for other version bumps. If a push fails after the release version was committed, use `npm run ship -- --resume` to push the current version without bumping again.
+
 ## Prerequisites
 
 - **Python 3.11+** (tested with 3.13)
@@ -13,7 +60,7 @@ See [PLAN.md](./PLAN.md) for the phased build plan and architectural guardrails.
   - macOS: `brew install ffmpeg`
 - API credentials (for live transcription, OCR, alignment, and note generation):
   - **Groq API key** (`GROQ_API_KEY`) for Whisper transcription
-  - **Google Gemini API key** (`GEMINI_API_KEY`) — or Vertex AI (`GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`) — for **Gemini 4 Neon** (`gemini-4-neon`) across structured slide OCR (`MEDIUM` thinking; no `pdfplumber` fallback), alignment (`HIGH` thinking), and section Markdown notes (`HIGH` thinking). *(Note: ensure your Gemini API billing tier / Google AI Studio plan has access to your configured Gemini model.)*
+  - **Google Gemini API key** (`GEMINI_API_KEY`) — or Vertex AI (`GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`) — for **Gemini 4 Hydrogen** (`gemini-4-hydrogen`) on structured slide OCR (`LOW` thinking; no `pdfplumber` fallback) and alignment (`LOW` thinking), plus **Gemini 4 Neon** (`gemini-4-neon`) on section Markdown notes (`LOW` thinking). *(Note: ensure your Gemini API billing tier / Google AI Studio plan has access to your configured Gemini models.)*
 
 ## Setup
 
@@ -103,7 +150,7 @@ The repository includes a multi-stage [`Dockerfile`](./Dockerfile) and [`railway
        - `APP_SESSION_SECRET=` *(optional; when empty, session cookie signing derives a stable key from `APP_PASSWORD` so restarts keep sessions valid)*
        - `GROQ_API_KEY=<your-groq-key>`
        - `GEMINI_API_KEY=<your-gemini-key>` *(or Vertex AI vars)*
-       - `PIPELINE_LLM_MODE=gemini` *(uses `gemini-4-neon` with varied thinking levels; set `stub` for deterministic offline testing)*
+       - `PIPELINE_LLM_MODE=gemini` *(uses `gemini-4-hydrogen` for OCR/alignment and `gemini-4-neon` for notes; set `stub` for deterministic offline testing)*
 4. **Custom domain with Cloudflare (important for large recordings):**
    - If you route a custom domain through Cloudflare, set the DNS record to **DNS only (grey cloud)** instead of Proxied (orange cloud). Cloudflare Free enforces a **100 MB** upload body limit that would reject larger lecture videos, whereas DNS-only lets uploads go straight to Railway.
 

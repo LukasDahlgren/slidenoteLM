@@ -9,6 +9,9 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+desktop/node_modules/
+desktop/build/
+desktop/release/
 
 # Local secrets & runtime data
 .env

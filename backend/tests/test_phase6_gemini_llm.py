@@ -198,12 +198,12 @@ class TestPhase6GeminiConfigAndThinking(unittest.TestCase):
                 cfg = load_settings(env_file=Path(tmp) / "missing.env")
 
         self.assertEqual(cfg.pipeline_llm_mode, "gemini")
-        self.assertEqual(cfg.ocr_model_google, "gemini-4-neon")
-        self.assertEqual(cfg.ocr_thinking_level, "MEDIUM")
-        self.assertEqual(cfg.llm_align_model, "gemini-4-neon")
-        self.assertEqual(cfg.llm_align_thinking_level, "MEDIUM")
+        self.assertEqual(cfg.ocr_model_google, "gemini-4-hydrogen")
+        self.assertEqual(cfg.ocr_thinking_level, "LOW")
+        self.assertEqual(cfg.llm_align_model, "gemini-4-hydrogen")
+        self.assertEqual(cfg.llm_align_thinking_level, "LOW")
         self.assertEqual(cfg.llm_notes_model, "gemini-4-neon")
-        self.assertEqual(cfg.llm_notes_thinking_level, "MEDIUM")
+        self.assertEqual(cfg.llm_notes_thinking_level, "LOW")
         self.assertEqual(cfg.llm_retry_attempts, 4)
 
     def test_load_settings_parses_custom_thinking_levels_off_and_default(self) -> None:
@@ -226,6 +226,7 @@ class TestPhase6GeminiConfigAndThinking(unittest.TestCase):
 
     def test_supports_thinking_level_and_build_thinking_config(self) -> None:
         self.assertTrue(supports_thinking_level("gemini-4-neon"))
+        self.assertTrue(supports_thinking_level("gemini-4-hydrogen"))
         self.assertTrue(supports_thinking_level("publishers/google/models/gemini-4-carbon"))
         self.assertTrue(supports_thinking_level("gemini-3.8-flash"))
         self.assertFalse(supports_thinking_level("gemini-2.5-flash"))
@@ -604,10 +605,11 @@ class TestPhase6GeminiAlignment(unittest.TestCase):
         self.assertEqual(artifact.mode, "gemini")
         self.assertEqual(len(artifact.entries), 3)
         self.assertEqual(len(fake_client.calls), 2)
+        self.assertEqual(fake_client.calls[0]["model"], "gemini-4-hydrogen")
         cfg = fake_client.calls[0]["config"]
         self.assertEqual(cfg.response_mime_type, "application/json")
         self.assertEqual(cfg.response_json_schema, ALIGNMENT_RESPONSE_JSON_SCHEMA)
-        self.assertEqual(cfg.thinking_config.thinking_level, types.ThinkingLevel.MEDIUM)
+        self.assertEqual(cfg.thinking_config.thinking_level, types.ThinkingLevel.LOW)
         self.assertIsNone(cfg.temperature)
         self.assertEqual(usage["align_input_tokens"], 1200)
         self.assertEqual(usage["align_output_tokens"], 400)
@@ -784,7 +786,7 @@ class TestPhase6GeminiNotes(unittest.TestCase):
 
         notes_call_1 = fake_client.calls[0]
         self.assertEqual(notes_call_1["model"], "gemini-4-neon")
-        self.assertEqual(notes_call_1["config"].thinking_config.thinking_level, types.ThinkingLevel.MEDIUM)
+        self.assertEqual(notes_call_1["config"].thinking_config.thinking_level, types.ThinkingLevel.LOW)
         self.assertIsNone(notes_call_1["config"].response_mime_type)
 
         self.assertIn("- **Notes Mode:** `gemini`", result.markdown)
