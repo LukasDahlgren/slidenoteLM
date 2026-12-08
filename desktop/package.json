@@ -2,6 +2,7 @@
   "name": "slidenotelm",
   "productName": "slidenoteLM",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Turn lecture slides and recordings into NotebookLM sources",
   "private": true,
   "main": "main.cjs",
@@ -28,6 +29,7 @@
     },
     "files": ["main.cjs", "preload.cjs"],
     "extraResources": [
+      { "from": "../LICENSE", "to": "LICENSE" },
       { "from": "../frontend/dist", "to": "frontend" },
       { "from": "build/slidenotelm-backend", "to": "backend" }
     ],

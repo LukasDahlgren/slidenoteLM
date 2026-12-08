@@ -13,6 +13,7 @@ import {
   resumeQueue,
   retryJob,
 } from './api'
+import { CompletedPanel } from './components/CompletedPanel'
 import { DesertBackground } from './components/DesertBackground'
 import { Dropdown } from './components/Dropdown'
 import { HistoryList } from './components/HistoryList'
@@ -931,6 +932,12 @@ export function App() {
                   onCancel={(token) => void handleCancelJob(token)}
                 />
               ) : null}
+
+              <CompletedPanel
+                entries={history}
+                selectedToken={effectiveToken}
+                onSelect={handleSelectJob}
+              />
             </>
           )}
         </main>

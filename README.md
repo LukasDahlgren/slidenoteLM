@@ -2,7 +2,66 @@
 
 Standalone, local-first web app that turns a lecture recording (one audio or video file) and its slide PDF into one information-dense English Markdown file optimized for **NotebookLM**.
 
-See [PLAN.md](./PLAN.md) for the phased build plan and architectural guardrails.
+Combines slide text and diagrams with spoken explanations, worked examples, and student questions. Export the notes and upload them to NotebookLM yourself; no NotebookLM account connection is required.
+
+## Getting started
+
+This is an early release. Bring your own **Groq** and **Google Gemini** credentials, and install **FFmpeg** (including FFprobe). API usage may incur charges from those providers. Model access depends on your account; the model names in `.env.example` can be overridden.
+
+For desktop installers, check [GitHub Releases](https://github.com/LukasDahlgren/slidenoteLM/releases). If no installer is available for your platform, use the source instructions below. Windows installers are unsigned; Mac builds use ad-hoc signing and are not notarized. macOS runtime behavior still needs verification on a Mac.
+
+To run the web app from source after installing the [prerequisites](#prerequisites):
+
+```sh
+git clone https://github.com/LukasDahlgren/slidenoteLM.git
+cd slidenoteLM
+python -m venv .venv
+```
+
+On Windows (PowerShell):
+
+```powershell
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
+
+On macOS / Linux (use `python3` above if needed):
+
+```sh
+cp .env.example .env
+.venv/bin/python -m pip install -r backend/requirements.txt
+```
+
+Fill in `GROQ_API_KEY` and `GEMINI_API_KEY` in `.env`. Start the backend in one terminal:
+
+```powershell
+# Windows
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001
+```
+
+```sh
+# macOS / Linux
+.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001
+```
+
+In a second terminal at the repository root:
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open the address printed by Vite (normally `http://localhost:5173`). Its development proxy targets the backend on port **8001**. Upload your recording and slide PDF, generate notes, then download the Markdown. Keep the backend running while jobs process.
+
+## Data and generated notes
+
+The app and queue run on your machine, but live processing uses external APIs: audio chunks go to Groq for transcription; slide PDFs go to Google for OCR; transcript and extracted slide content go to Google for alignment and note generation. Vertex AI is an alternative Google configuration. Recordings, intermediate files, and notes are stored in the local `data` directory (or your configured desktop profile). Treat that directory and `.env` as private.
+
+Generated notes can contain omissions or mistakes, including inconsistent numbers or timelines. Check important details against the lecture sources. Use lecture materials you have permission to process, and avoid attaching private recordings or credentials to public issues.
+
+## Contributing and license
+
+Licensed under [MIT](./LICENSE). See [CONTRIBUTING.md](./CONTRIBUTING.md) for development checks and bug reports. [PLAN.md](./PLAN.md), [LECTURE_SOURCE_PLAN.md](./LECTURE_SOURCE_PLAN.md), and [QUEUE_DESIGN.md](./QUEUE_DESIGN.md) contain development plans and architectural context; their checklists may reflect earlier milestones.
 
 ## Desktop app
 
@@ -54,7 +113,7 @@ Finish any desktop jobs and quit the app before updating. Before shipping, commi
 ## Prerequisites
 
 - **Python 3.11+** (tested with 3.13)
-- **Node.js 20+** and **npm**
+- **Node.js 24 LTS** and **npm** (matches the desktop build workflow)
 - **ffmpeg** (and `ffprobe`) available on your system `PATH`:
   - Windows: `winget install Gyan.FFmpeg` (then reopen your terminal)
   - macOS: `brew install ffmpeg`
@@ -194,4 +253,4 @@ Gemini drafts up to nine lecture sections at once. Each worker receives a slide 
 
 ## Status
 
-Phases 0–5 and Phase 6's Google Gemini 4 Neon wiring are completed (repo setup + `ffmpeg`/`ffprobe`, FastAPI + SQLite background job skeleton, FFmpeg audio normalization + chunked parallel Groq Whisper transcription, strict Google Gemini Slide OCR with PyMuPDF batching, live Gemini 4 Neon alignment + AI-first NotebookLM Markdown generation with varied `thinking_level`s and deterministic `stub` fallback, and the single-screen React + Vite UI with optional password gate, rate limiting, and Railway deployment support). Remaining in [PLAN.md](./PLAN.md): live end-to-end verification on a real lecture + 3-question speech-only content check.
+The app includes a persistent lecture queue, parallel transcription and slide OCR, Gemini alignment and Markdown generation, a React web interface, and an Electron desktop wrapper. Optional password authentication and Railway deployment are supported. Automated tests cover the backend and frontend; they do not prove source fidelity for every lecture. The development checklists in [PLAN.md](./PLAN.md) include a procedure for comparing generated notes against speech-only details in the original recording.

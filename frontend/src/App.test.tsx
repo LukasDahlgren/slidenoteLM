@@ -534,8 +534,15 @@ describe('slidenoteLM App', () => {
 
     render(<App />)
 
+    // Finished jobs are listed on the main page with their own download link.
+    const finishedPanel = await screen.findByRole('region', { name: 'Finished jobs' })
+    expect(
+      within(finishedPanel).getByRole('link', { name: 'Download notes for algorithms-ch3.pdf' }),
+    ).toHaveAttribute('href', '/api/jobs/tok_saved/download')
+
     fireEvent.click(await screen.findByRole('button', { name: 'History' }))
-    const historyButton = await screen.findByRole('button', {
+    const historyPanel = await screen.findByRole('region', { name: 'Job history' })
+    const historyButton = within(historyPanel).getByRole('button', {
       name: /algorithms-ch3\.pdf.*algorithms-ch3\.m4a/i,
     })
     expect(historyButton).toBeInTheDocument()

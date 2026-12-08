@@ -16,6 +16,8 @@ desktop/release/
 # Local secrets & runtime data
 .env
 .env.local
+.env.*
+!.env.example
 data/
 *.db
 *.sqlite
